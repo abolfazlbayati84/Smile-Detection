@@ -24,3 +24,20 @@ at image level. It does not guarantee that subjects are disjoint.
 
 Dataset source and credit: [UC San Diego MPLab, The MPLab GENKI Database,
 GENKI-4K Subset](https://mplab.ucsd.edu/398/).
+
+## Crop faces
+
+After creating the split manifest, run from the repository root:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe preprocess_faces.py
+```
+
+The script uses OpenCV's bundled frontal-face Haar cascade and selects the
+largest detection in each dataset image. It adds a 12% margin on each side
+before resizing each grayscale crop to 96 × 96 pixels. It writes PNG crops
+and `data/preprocessed/faces.csv`, keeping the original split and label for
+each row. Use rows with `status=ok` for training and evaluation. The remaining
+rows report images that could not be decoded or had no detected face.
