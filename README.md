@@ -57,3 +57,68 @@ and ambiguous images before training. Earlier Haar outputs in
 YuNet model SHA256:
 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`.
 The upstream model directory is MIT licensed.
+
+## Train the baseline CNN
+
+Use Python 3.11 for the environment used in this project. For an NVIDIA GPU,
+install the CUDA build of PyTorch before installing the remaining requirements:
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\python.exe -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu126
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe train_baseline.py
+```
+
+For a CPU environment, replace the PyTorch installation command with:
+
+```powershell
+.venv\Scripts\python.exe -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+```
+
+The default device is CUDA when available, otherwise CPU. Use `--device cpu`
+to explicitly train on the CPU. Each run needs a new output directory, such as
+`--output runs/baseline_second`.
+
+The CNN learns from scratch using three convolution/ReLU/max-pooling blocks
+(16, 32, 64 channels), adaptive pooling, and a 128-unit dense layer with 40%
+dropout. It accepts grayscale 96 × 96 crops normalized to [-1, 1] and returns
+one smile logit. Sigmoid gives the smile score, with a default threshold of 0.5.
+Training-only augmentation includes random horizontal flips and small brightness
+changes. Adam uses a learning rate of 0.001 and weight decay of 0.0001, with
+batch size 64. The default seed is 42.
+
+Training runs for at most 30 epochs and stops after 7 epochs without improvement
+in validation binary cross-entropy. Test images are reserved for final evaluation.
+Metrics apply to successfully detected faces, so detection failures must be
+reported separately in end-to-end evaluation.
+
+The run directory contains:
+
+- `best.pt`: best weights, epoch, validation metrics, and configuration.
+- `config.json`: settings, split counts, library version, and manifest SHA256.
+- `history.csv`: training and validation loss, accuracy, and F1 per epoch.
+- `learning_curves.png`: loss and accuracy curves.
+- `summary.json`: best epoch, duration, and checkpoint reload verification.
+
+Load the saved model for inference with `smile_model.load_model(path, device)`
+and use `smile_model.image_tensor(gray_crop)` for the same input normalization.
+Saved runs remain local and are excluded from Git.
+
+### Baseline run
+
+The initial run used PyTorch 2.7.1+cpu, seed 42, and the YuNet crop manifest.
+CUDA installation failed its download integrity check, so this run used CPU.
+Training completed 25 epochs in approximately 213 seconds, with early stopping.
+Epoch 18 was selected by minimum validation loss. Its reloaded checkpoint
+reproduced the saved validation metrics:
+
+| Metric | Validation result |
+| --- | ---: |
+| Images | 395 |
+| Accuracy | 90.89% |
+| F1 (smile class) | 91.51% |
+| Binary cross-entropy | 0.21864 |
+
+The training subset contained 3,125 usable face crops. These validation scores
+describe the model-selection subset. Final test evaluation remains a later step.
