@@ -12,34 +12,40 @@ import numpy as np
 FACE_SIZE = 96
 
 
-def load_detector():
-    cascade = Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml"
-    detector = cv2.CascadeClassifier(str(cascade))
-    if detector.empty():
-        raise RuntimeError(f"Could not load face detector: {cascade}")
-    return detector
+def load_detector(model):
+    if not model.is_file():
+        raise FileNotFoundError(f"Download the YuNet model first: {model}")
+    return cv2.FaceDetectorYN.create(str(model), "", (320, 320), 0.9, 0.3, 5000)
 
 
-def detect_faces(gray, detector):
-    return detector.detectMultiScale(
-        cv2.equalizeHist(gray), scaleFactor=1.05, minNeighbors=4, minSize=(20, 20)
-    )
+def detect_faces(image, detector):
+    height, width = image.shape[:2]
+    # Bound face sizes for YuNet while preserving the original aspect ratio.
+    scale = 320 / max(height, width)
+    resized = cv2.resize(image, (round(width * scale), round(height * scale)))
+    detector.setInputSize((resized.shape[1], resized.shape[0]))
+    _, faces = detector.detect(resized)
+    if faces is None:
+        return []
+    faces[:, :14] /= scale
+    return faces
 
 
 def crop_face(gray, box):
-    x, y, width, height = map(int, box)
-    margin = round(0.12 * max(width, height))
-    top = max(0, y - margin)
-    left = max(0, x - margin)
-    bottom = min(gray.shape[0], y + height + margin)
-    right = min(gray.shape[1], x + width + margin)
-    face = gray[top:bottom, left:right]
+    x, y, width, height = map(float, box[:4])
+    side = max(1, round(1.24 * max(width, height)))
+    left = round(x + width / 2 - side / 2)
+    top = round(y + height / 2 - side / 2)
+    # Padding keeps the square crop's geometry at image boundaries.
+    padding = max(0, -left, -top, left + side - gray.shape[1], top + side - gray.shape[0])
+    padded = cv2.copyMakeBorder(gray, padding, padding, padding, padding, cv2.BORDER_REPLICATE)
+    face = padded[top + padding:top + padding + side, left + padding:left + padding + side]
     interpolation = cv2.INTER_AREA if max(face.shape) > FACE_SIZE else cv2.INTER_LINEAR
     return cv2.resize(face, (FACE_SIZE, FACE_SIZE), interpolation=interpolation)
 
 
-def prepare_faces(root, manifest, output):
-    detector = load_detector()
+def prepare_faces(root, manifest, output, model):
+    detector = load_detector(model)
     crop_dir = output / "faces"
     crop_dir.mkdir(parents=True, exist_ok=True)
     totals = Counter()
@@ -48,18 +54,23 @@ def prepare_faces(root, manifest, output):
     with manifest.open(encoding="utf-8", newline="") as source:
         reader = csv.DictReader(source)
         with pending.open("w", encoding="utf-8", newline="") as target:
-            writer = csv.DictWriter(target, [*reader.fieldnames, "crop", "status"])
+            writer = csv.DictWriter(target, [*reader.fieldnames, "crop", "status", "confidence", "detections", "x", "y", "width", "height"])
             writer.writeheader()
             for row in reader:
                 image = root / row["image"]
-                gray = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+                color = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
                 crop_path = ""
                 status = "unreadable"
-                if gray is not None:
-                    boxes = detect_faces(gray, detector)
+                metadata = {}
+                if color is not None:
+                    gray = cv2.cvtColor(color, cv2.COLOR_BGR2GRAY)
+                    boxes = detect_faces(color, detector)
+                    metadata["detections"] = len(boxes)
                     status = "no_face"
                     if len(boxes):
-                        box = max(boxes, key=lambda box: int(box[2]) * int(box[3]))
+                        box = max(boxes, key=lambda box: float(box[-1]))
+                        metadata.update(zip(("x", "y", "width", "height"), map(float, box[:4])))
+                        metadata["confidence"] = float(box[-1])
                         face = crop_face(gray, box)
                         crop_path = f"faces/{image.stem}.png"
                         ok, encoded = cv2.imencode(".png", face)
@@ -67,7 +78,7 @@ def prepare_faces(root, manifest, output):
                             raise RuntimeError(f"Could not encode crop for {image}")
                         (output / crop_path).write_bytes(encoded.tobytes())
                         status = "ok"
-                writer.writerow({**row, "crop": crop_path, "status": status})
+                writer.writerow({**row, "crop": crop_path, "status": status, **metadata})
                 totals[row["split"], row["smile"], status] += 1
     pending.replace(destination)
     return totals
@@ -77,9 +88,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data/genki4k"))
     parser.add_argument("--manifest", type=Path, default=Path("data/genki4k_splits.csv"))
-    parser.add_argument("--output", type=Path, default=Path("data/preprocessed"))
+    parser.add_argument("--output", type=Path, default=Path("data/preprocessed_yunet"))
+    parser.add_argument("--model", type=Path, default=Path("data/models/face_detection_yunet_2023mar.onnx"))
     args = parser.parse_args()
-    totals = prepare_faces(args.root, args.manifest, args.output)
+    totals = prepare_faces(args.root, args.manifest, args.output, args.model)
     for (split, smile, status), count in sorted(totals.items()):
         print(f"{split}, smile={smile}, {status}: {count}")
 

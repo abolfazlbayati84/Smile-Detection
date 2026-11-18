@@ -32,12 +32,28 @@ After creating the split manifest, run from the repository root:
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
+New-Item -ItemType Directory -Force data/models
+curl.exe --fail --location --output data/models/face_detection_yunet_2023mar.onnx https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 .venv\Scripts\python.exe preprocess_faces.py
 ```
 
-The script uses OpenCV's bundled frontal-face Haar cascade and selects the
-largest detection in each dataset image. It adds a 12% margin on each side
-before resizing each grayscale crop to 96 × 96 pixels. It writes PNG crops
-and `data/preprocessed/faces.csv`, keeping the original split and label for
-each row. Use rows with `status=ok` for training and evaluation. The remaining
-rows report images that could not be decoded or had no detected face.
+The script uses the pretrained YuNet face detector from
+[OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+with a confidence threshold of 0.9. It selects the highest-confidence detection
+when multiple faces are found. Detection uses color images scaled to a maximum
+dimension of 320 pixels. The grayscale crop is taken from the original image.
+A square around the detection includes 12% margin on each side of its longest
+dimension. Edge replication pads crops at image boundaries, preserving aspect
+ratio before resizing to 96 × 96 pixels.
+
+Output crops and `faces.csv` are in `data/preprocessed_yunet/`. The manifest
+preserves original labels and splits and records the bounding box, confidence,
+and detection count for review. Use rows with `status=ok` for model input.
+Remaining rows report unreadable images or images with no detected face.
+Detection confidence does not guarantee correct cropping. Review sample crops
+and ambiguous images before training. Earlier Haar outputs in
+`data/preprocessed/` are superseded by this directory.
+
+YuNet model SHA256:
+`8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`.
+The upstream model directory is MIT licensed.
