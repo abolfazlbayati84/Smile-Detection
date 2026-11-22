@@ -122,3 +122,61 @@ reproduced the saved validation metrics:
 
 The training subset contained 3,125 usable face crops. These validation scores
 describe the model-selection subset. Final test evaluation remains a later step.
+
+## Transfer learning
+
+Run the frozen-backbone MobileNetV3-Small experiment after the baseline:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe train_transfer.py
+```
+
+The script downloads official `IMAGENET1K_V1` weights into `data/torch/`
+on its first run. The model and weights are documented by
+[Torchvision](https://docs.pytorch.org/vision/0.22/models/generated/torchvision.models.mobilenet_v3_small.html).
+The backbone was pretrained on ImageNet-1K. Its parameters and batch-normalization
+statistics stay fixed while a new 576 → 128 → 1 binary classifier learns on GENKI-4K.
+The classifier uses ReLU, dropout 0.4, Adam with learning rate 0.001, and weight
+decay 0.0001. Selection uses minimum validation binary cross-entropy, with at most
+30 epochs and patience 7, matching the baseline selection rule.
+
+This experiment uses the same successful YuNet grayscale crops and split manifest
+as the baseline, verified by SHA256. It repeats the grayscale channel three times
+and applies the official ImageNet weights transforms: resize to 256, center crop
+to 224, and channel-specific ImageNet normalization. The original crop and a
+horizontal flip both contribute training features. Validation images get no
+augmentation. Brightness augmentation from the baseline is omitted because this
+experiment caches features from the frozen backbone.
+
+Features are computed once in memory and the head is trained on the cached
+features. A checkpoint includes the complete backbone and classifier, so inference
+needs neither a feature cache nor an additional weights download. After training,
+validation runs through the reloaded full model using images, checking agreement
+with cached-feature metrics. The script also checks that all frozen parameters
+and batch-normalization statistics stayed unchanged.
+
+Results go to `runs/transfer_mobilenet/`, with the same history, curves,
+configuration, checkpoint, and summary files as the baseline, plus
+`comparison.json`. Use a new `--output` directory for each run. The `--baseline`
+argument identifies the baseline run used for comparison.
+
+For inference, use `transfer_model.load_transfer_model(path, device)` and
+`transfer_model.transfer_image_tensor(gray_crop)`. Apply sigmoid to the output
+logit and threshold at 0.5. This experiment trains the classification head only.
+
+The initial CPU run used seed 42 and completed 22 epochs, selecting epoch 15
+by minimum validation loss. Its complete reloaded model reproduced cached-feature
+validation, and the backbone state remained unchanged. Extraction, training,
+and reload verification took approximately 41 seconds.
+
+| Validation metric (395 crops) | Baseline CNN | Frozen MobileNetV3 |
+| --- | ---: | ---: |
+| Accuracy | 90.89% | 88.10% |
+| F1 (smile class) | 91.51% | 89.20% |
+| Binary cross-entropy | 0.21864 | 0.28690 |
+
+The baseline performs better in this experiment. Input resolution, normalization,
+training augmentation, architecture, and initialization differ, so the comparison
+measures these complete training setups. It does not isolate the effect of
+ImageNet pretraining. Fine-tuning the backbone has not been performed in this run.
