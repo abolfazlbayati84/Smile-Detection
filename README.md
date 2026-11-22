@@ -224,3 +224,53 @@ The new weights and curves are in `runs/baseline_aligned/`, with a comparison
 in `comparison.json`. The preview is `data/alignment-preview.png`.
 This is two-dimensional eye alignment. It does not reconstruct a frontal
 view from out-of-plane head rotation. Final test evaluation is still pending.
+
+## Fine-tuned EfficientNet and ResNet
+
+Run two additional ImageNet-pretrained models on the aligned crop manifest:
+
+```powershell
+.venv\Scripts\python.exe train_finetune.py --architecture efficientnet_b0 --output runs/finetune_efficientnet_b0 --device cpu
+.venv\Scripts\python.exe train_finetune.py --architecture resnet18 --output runs/finetune_resnet18 --device cpu
+```
+
+The official models and weights are described in the Torchvision documentation
+for [EfficientNet-B0](https://docs.pytorch.org/vision/0.22/models/generated/torchvision.models.efficientnet_b0.html)
+and [ResNet18](https://docs.pytorch.org/vision/0.22/models/generated/torchvision.models.resnet18.html).
+Weights are cached in `data/torch/`. Model comparison requires the same manifest
+SHA256 as the aligned CNN run. The test subset is reserved for final evaluation.
+
+Both models accept the baseline's normalized 96 × 96 grayscale tensor. Their
+forward pass repeats it across three channels, resizes the full crop to
+160 × 160 using bilinear interpolation, and applies ImageNet channel
+normalization. The 160-pixel input is a CPU runtime choice and differs from
+the weights' standard 224-pixel ImageNet evaluation transforms. All preprocessing
+is part of the loaded model apart from alignment and baseline tensor conversion.
+
+The initial two epochs train a dropout-0.4 linear classification head at learning
+rate 0.001. Remaining epochs update the last two EfficientNet feature blocks or
+ResNet's layer4, with backbone learning rate 0.0001 and head rate 0.001.
+AdamW uses weight decay 0.0001, batch size 32, and seed 42. A cosine scheduler
+decays learning rates during fine-tuning. Earlier blocks stay frozen and
+batch-normalization running statistics stay fixed throughout. Training uses the
+baseline's random horizontal flips and small brightness changes.
+
+Each run allows 16 total epochs. Fine-tuning stops after five epochs without
+improving its validation loss. The checkpoint with minimum validation loss over
+all epochs is retained and verified by reloading. Run outputs follow the previous
+history, configuration, curves, summary, and full checkpoint format. Use a new
+output directory for reruns.
+
+For inference, load weights with `finetune_model.load_finetuned_model`, align the
+source face, and convert it with `smile_model.image_tensor`. The model produces
+one logit per face. Apply sigmoid and the default threshold of 0.5.
+
+Compare completed runs with:
+
+```powershell
+.venv\Scripts\python.exe compare_models.py runs/baseline runs/baseline_aligned runs/transfer_mobilenet runs/finetune_efficientnet_b0 runs/finetune_resnet18
+```
+
+The comparison checks each training manifest's hash and requires identical usable
+validation images and labels. It writes `runs/model_comparison.json` and orders
+the runs by validation binary cross-entropy, following checkpoint selection.
