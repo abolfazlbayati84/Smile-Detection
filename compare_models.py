@@ -30,9 +30,9 @@ def main():
         if images != reference_images:
             parser.error(f"Validation image sets differ: {run}")
         results.append({
-            "run": str(run), "best_epoch": summary["best_epoch"],
+            "run": str(run), "best_epoch": summary.get("best_epoch"),
             "validation_count": len(images), **summary["validation"],
-            "checkpoint_reload_verified": summary["checkpoint_reload_verified"],
+            "checkpoint_reload_verified": summary.get("checkpoint_reload_verified", summary.get("descriptor_reload_verified", False)),
         })
     results.sort(key=lambda result: result["loss"])
     report = {

@@ -274,3 +274,39 @@ Compare completed runs with:
 The comparison checks each training manifest's hash and requires identical usable
 validation images and labels. It writes `runs/model_comparison.json` and orders
 the runs by validation binary cross-entropy, following checkpoint selection.
+
+After both fine-tuning runs finish, evaluate a fixed three-model ensemble:
+
+```powershell
+.venv\Scripts\python.exe evaluate_ensemble.py
+.venv\Scripts\python.exe compare_models.py runs/baseline runs/baseline_aligned runs/transfer_mobilenet runs/finetune_efficientnet_b0 runs/finetune_resnet18 runs/ensemble_aligned
+```
+
+The ensemble averages sigmoid probabilities from the aligned baseline,
+EfficientNet-B0, and ResNet18 with equal weights, then thresholds at 0.5.
+Its weights are fixed before comparing ensemble validation results.
+`runs/ensemble_aligned/ensemble.json` records the component checkpoint paths
+and their SHA256 hashes. Run from the repository root and load it with
+`ensemble_model.load_ensemble`. Each component uses the same aligned crop
+tensor, with its own model-specific resizing and normalization.
+
+The initial seed-42 CPU experiments produced the following results on the same
+395 validation images:
+
+| Model/setup | Accuracy | F1 (smile) | Binary cross-entropy |
+| --- | ---: | ---: | ---: |
+| Baseline, square crops | 90.89% | 91.51% | 0.21864 |
+| Baseline, eye-aligned crops | 92.41% | 92.99% | 0.18246 |
+| Frozen MobileNetV3, square crops | 88.10% | 89.20% | 0.28690 |
+| Fine-tuned EfficientNet-B0, aligned | 91.14% | 91.76% | 0.23729 |
+| Fine-tuned ResNet18, aligned | **94.94%** | **95.35%** | 0.14423 |
+| Equal-probability aligned ensemble | 94.68% | 95.06% | **0.14065** |
+
+EfficientNet completed 14 epochs and selected epoch 9, taking about 604 seconds.
+ResNet18 completed 10 epochs and selected epoch 5, taking about 476 seconds.
+Both selected checkpoints reproduced their saved validation metrics after
+reloading. ResNet18 has the highest validation accuracy in these runs, improving
+on the aligned baseline by 2.53 percentage points. The ensemble has the lowest
+validation binary cross-entropy. Each individual checkpoint was selected by
+minimum validation loss. These are model-selection results from one seed;
+the reserved test subset is still needed for final evaluation.
