@@ -123,6 +123,9 @@ def main():
     training_paths = {row["image"] for row in train.rows}
     if training_paths.intersection(row["image"] for row in validation.rows):
         raise ValueError("Training and validation images overlap.")
+    preprocessing = {row.get("preprocessing", "yunet_square") for row in train.rows + validation.rows}
+    if len(preprocessing) != 1:
+        raise ValueError("Training and validation must use the same preprocessing.")
     args.output.mkdir(parents=True, exist_ok=False)
     config = {
         **{key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
@@ -131,6 +134,7 @@ def main():
         "train_count": len(train), "validation_count": len(validation),
         "learning_rate": 0.001, "weight_decay": 0.0001,
         "input_normalization": "grayscale / 127.5 - 1",
+        "preprocessing": preprocessing.pop(),
     }
     (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     loaders = (

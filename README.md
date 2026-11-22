@@ -180,3 +180,47 @@ The baseline performs better in this experiment. Input resolution, normalization
 training augmentation, architecture, and initialization differ, so the comparison
 measures these complete training setups. It does not isolate the effect of
 ImageNet pretraining. Fine-tuning the backbone has not been performed in this run.
+
+## Eye alignment experiment
+
+Generate a separate aligned dataset and train the baseline architecture on it:
+
+```powershell
+.venv\Scripts\python.exe preprocess_faces.py --align
+.venv\Scripts\python.exe train_baseline.py --manifest data/preprocessed_aligned/faces.csv --output runs/baseline_aligned --device cpu
+```
+
+YuNet detection and highest-confidence face selection use the same parameters
+as square cropping. The eye landmarks determine a similarity transform with
+rotation, uniform scaling, and translation. Eyes are ordered by image x position
+and mapped to (30.72, 34.56) and (65.28, 34.56) in a 96 × 96 output. The source
+grayscale image is warped directly with bilinear interpolation and replicated
+edge padding. Eye positions that are non-finite or less than one source pixel
+apart are recorded as `invalid_landmarks` and excluded from model input.
+
+The new manifest records preprocessing type and all five source landmarks.
+Training stores the preprocessing type in its configuration and checkpoint.
+For inference with aligned weights, apply `preprocess_faces.align_face(gray, face)`
+to the original grayscale image and the YuNet detection, followed by
+`smile_model.image_tensor`. The experiment uses the original training script,
+CNN architecture, seed, augmentation, optimizer, and checkpoint selection rule.
+It compares the complete alignment preprocessing against square crops.
+
+The initial aligned CPU run completed 23 epochs and selected epoch 16 by
+minimum validation loss, taking approximately 170 seconds. All 4,000 manifest
+rows preserved their original labels, splits, and detection status. Both runs
+used the same 3,125 training crops and 395 validation crops. All 3,910 aligned
+outputs were checked for size and format, and the transformed eye coordinates
+were verified. Ordinary and strongly tilted examples were visually reviewed.
+
+| Validation metric (395 crops) | Square crops | Eye-aligned crops |
+| --- | ---: | ---: |
+| Accuracy | 90.89% | 92.41% |
+| F1 (smile class) | 91.51% | 92.99% |
+| Binary cross-entropy | 0.21864 | 0.18246 |
+
+The accuracy gain is 1.52 percentage points in this seed-42 experiment.
+The new weights and curves are in `runs/baseline_aligned/`, with a comparison
+in `comparison.json`. The preview is `data/alignment-preview.png`.
+This is two-dimensional eye alignment. It does not reconstruct a frontal
+view from out-of-plane head rotation. Final test evaluation is still pending.
