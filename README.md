@@ -388,3 +388,75 @@ Final evaluation reports confusion matrices, accuracy, precision, recall, F1,
 BCE, detection coverage, and a group-bootstrap accuracy interval. It also reports
 correct predictions divided by all 400 original test images, counting detection
 failures as unsuccessful cases. No settings are retuned from final test results.
+
+After the study completes, export the reviewable result tables and figures:
+
+```powershell
+.venv\Scripts\python.exe summarize_study.py
+```
+
+Exports in `experiments/systematic_v1/` include the protocol, selected settings,
+seed-level metrics, every candidate's configuration and score, test confusion
+matrices, and accuracy plots. Pretrained weight hashes are checked against the
+official checkpoint filename prefixes during export.
+
+Run prediction from an original color image using the selected seed ensemble:
+
+```powershell
+.venv\Scripts\python.exe study_inference.py --image data/genki4k/files/file0003.jpg
+```
+
+Use `--architecture` to choose a particular study architecture or `--device cpu`
+for CPU inference. The helper loads the sealed selection, verifies each checkpoint
+hash, detects faces with YuNet, applies the selected preprocessing, averages the
+three seed probabilities, and uses the validation-selected threshold.
+The new study models accept float tensors in [0, 1] and perform normalization
+inside the model. `study_inference.predict_face` prepares this input directly
+from an OpenCV BGR frame and one YuNet face detection.
+
+### Completed systematic study
+
+The study completed 120 distinct trial records: 100 screening runs and 20
+full-training-data runs, including seed replications. ResNet18 was selected
+on validation before test classification. The following results use equal
+probability ensembles of the three training seeds and thresholds fixed on
+validation before evaluating test images:
+
+| Architecture | Validation ensemble accuracy | Test accuracy | Test F1 | Correct / all 400 original test images |
+| --- | ---: | ---: | ---: | ---: |
+| Custom CNN | 93.08% | 94.62% | 95.01% | 92.25% |
+| MobileNetV3-Small | 95.38% | 93.08% | 93.62% | 90.75% |
+| EfficientNet-B0 | 96.92% | **95.64%** | **95.98%** | **93.25%** |
+| ResNet18 | **97.18%** | 95.13% | 95.44% | 92.75% |
+
+Classifier test metrics use the same 390 detected faces. Detection coverage is
+390/400 = 97.5%. The final column counts the ten detection failures as
+unsuccessful cases. EfficientNet has the highest observed test accuracy by
+two images over ResNet. Their group-bootstrap intervals overlap substantially,
+so this result does not establish a definitive architecture ranking.
+The validation-selected architecture stays recorded as ResNet18.
+
+| Architecture | Selected source preprocessing | Trainable feature scope |
+| --- | --- | --- |
+| Custom CNN | Grayscale 160, eye distance 0.40, CLAHE | All custom CNN layers |
+| MobileNetV3-Small | RGB 224, eye distance/y 0.36 | All pretrained feature layers |
+| EfficientNet-B0 | Grayscale 224, eye y 0.40, gamma 0.8 | All pretrained feature layers |
+| ResNet18 | Grayscale 224, eye y 0.40, mild Gaussian denoising | layer3 and layer4, with training-only BatchNorm updates |
+
+Every selected configuration uses eye alignment. Learning rates, dropout,
+weight decay, augmentation, thresholds, best epochs, and checkpoint paths are
+preserved in [the exported results](experiments/systematic_v1/results.json).
+All candidate settings and validation scores are in
+[all_trials.csv](experiments/systematic_v1/all_trials.csv).
+The exported protocol records environment, input hashes, audit findings,
+search budgets, and the selection rules.
+
+![Validation and test accuracy](experiments/systematic_v1/accuracy_comparison.png)
+
+![Test confusion matrices](experiments/systematic_v1/test_confusion_matrices.png)
+
+The audit corrected cross-partition duplicate exposure in the earlier image-level
+split. Historical validation results use a different development subset and
+selection rule. Comparison within the new study uses the audited split.
+The search is finite and staged. Identity grouping remains approximate because
+ground-truth person identifiers are unavailable.

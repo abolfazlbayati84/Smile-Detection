@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "architectures": [
+    "scratch_cnn",
+    "mobilenet_v3_small",
+    "efficientnet_b0",
+    "resnet18"
+  ],
+  "screening": {
+    "fraction_of_training": 0.35,
+    "epochs": 4,
+    "subset_seed": 1907
+  },
+  "promotion": {
+    "candidates_per_architecture": 3,
+    "epochs": 12
+  },
+  "finalists": {
+    "candidates_per_architecture": 2,
+    "maximum_epochs": 30
+  },
+  "replication_seeds": [
+    42,
+    17,
+    73
+  ],
+  "selection": "maximum validation accuracy, then minimum BCE",
+  "threshold_candidates": [
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6
+  ],
+  "test_policy": "Freeze configurations, seed ensembles, thresholds and architecture choice before evaluation.",
+  "pretrained_source": "Torchvision IMAGENET1K_V1. No smile checkpoints from previous experiments.",
+  "doc_constraints": "Original PyTorch training code on GENKI-4K, pretrained weights from another dataset, cited face utilities.",
+  "manifest_sha256": "24f4af3af594af51cd55d859558a2360467f8414c8daa4ca0eef6690024fc841",
+  "audit": {
+    "source_manifest_sha256": "6e32b10e355dd842f3bd3daab40078a18f657689fe4a416a32ece6da57b56967",
+    "source_images_sha256": "8eec780bb7e7a4353805637a3288fc72ef824301e1cff536ac5845475bd62f81",
+    "recognizer_sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+    "identity_cosine_threshold": 0.45,
+    "exact_duplicate_pairs": 14,
+    "near_duplicate_pairs": 14,
+    "face_similarity_pairs": 254,
+    "usable_counts": {
+      "train": 3021,
+      "test": 390,
+      "excluded": 109,
+      "validation": 390
+    },
+    "all_counts": {
+      "train": 3096,
+      "test": 400,
+      "excluded": 109,
+      "validation": 395
+    },
+    "original_test_membership_preserved": true,
+    "retained_groups_cross_partitions": 0,
+    "identity_limitation": "SFace grouping is heuristic. Ground-truth person identifiers are unavailable.",
+    "policy": "Keep original test images. Exclude development relatives of test and training relatives of validation."
+  },
+  "torch_version": "2.7.1+cu126",
+  "torchvision_version": "0.22.1+cu126",
+  "numpy_version": "2.2.6",
+  "device": "NVIDIA GeForce GTX 1650",
+  "cuda_version": "12.6",
+  "code_sha256": "248d1dea15ab1b8743663c939012cc9958eb20706ca50f7bc325827b50a2f47a"
+}
