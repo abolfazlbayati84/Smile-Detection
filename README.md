@@ -310,3 +310,81 @@ on the aligned baseline by 2.53 percentage points. The ensemble has the lowest
 validation binary cross-entropy. Each individual checkpoint was selected by
 minimum validation loss. These are model-selection results from one seed;
 the reserved test subset is still needed for final evaluation.
+
+## Systematic study with leakage controls
+
+The earlier experiments used an image-level split. A subsequent audit found
+five cross-partition exact-duplicate pairs and additional face-similarity
+candidates. Their reported validation scores are historical reference results.
+The systematic study uses a separately audited development manifest.
+
+```powershell
+curl.exe --fail --location --output data/models/face_recognition_sface_2021dec.onnx https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx
+.venv\Scripts\python.exe audit_data.py
+.venv\Scripts\python.exe run_study.py
+```
+
+Audit uses decoded-image SHA256, perceptual similarity with a strict pixel
+correlation check, and fixed SFace cosine similarity threshold 0.45.
+[SFace from OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface)
+is an Apache-2.0 face-recognition utility used for grouping only.
+It is not the smile classifier. Original test membership stays fixed.
+Development images grouped with test images are quarantined. Training images
+grouped with validation images are also quarantined. The audit retained
+3,021 usable training images, 390 validation images, and the original 390 usable
+test images out of 400. It quarantined 109 development images.
+All detected connected groups are partition-disjoint after quarantine.
+Grouping is heuristic and can conservatively exclude different people.
+GENKI-4K has no supplied person identifiers, so ground-truth identity disjointness
+cannot be certified from these checks.
+
+Every raster is generated directly from the original source at the target
+resolution. Source-file hashes, manifest hashes, code fingerprints, and cache
+keys track inputs. RGB/grayscale, 96/160/224 resolution, alignment, margins,
+eye targets, CLAHE, gamma, mild Gaussian denoising, and augmentation settings
+are compared. Augmentation runs only on training data.
+The scratch CNN retains its three convolution blocks and dense classifier.
+For deterministic GPU backpropagation at larger inputs, its final pooling uses
+a centered region and non-overlapping average pooling to 6 × 6 features.
+
+The search covers the original CNN, MobileNetV3-Small, EfficientNet-B0, and
+ResNet18. All runs start from random initialization or official ImageNet weights.
+No previously trained GENKI-4K checkpoints initialize this study.
+The code is original project code. The document permits pretrained weights
+from another dataset and ready-made face detection utilities.
+
+The protocol is saved before training in `runs/systematic_v1/protocol.json`.
+Search is sequential and bounded. Each preprocessing stage carries its best
+setting into the next stage, followed by six joint hyperparameter candidates.
+Initial screening uses four epochs and a fixed class-stratified 35% subset of
+training data, while validation always uses the complete audited validation set.
+Three screened candidates per architecture restart with the full training set
+for up to 12 epochs. The best two continue to at most 30 epochs with patience 7.
+The selected configuration is replicated with training seeds 42, 17, and 73.
+Screening and promotion are limited-budget comparisons, not proof of a global
+optimum or an exhaustive Cartesian search.
+
+Primary selection is maximum validation accuracy, with binary cross-entropy
+as tie-breaker. This selection rule is fixed for the new study.
+Hyperparameter candidates vary learning rates, weight decay, dropout, batch size,
+head width, trainable feature depth, and updating versus freezing BatchNorm
+statistics. CUDA deterministic algorithms are enabled. Logical batches larger
+than 16 use gradient accumulation with physical microbatches of 16.
+This keeps the effective optimizer batch size while recording the smaller
+BatchNorm batch size.
+
+Epoch checkpoints include optimizer/scheduler and Python, NumPy, CPU and CUDA
+random states. Interrupted runs resume from the last completed epoch.
+Per-trial and study-level file locks prevent concurrent writers.
+The best checkpoint is reloaded and its validation predictions verified.
+Trial configurations, histories, predictions, and fingerprints remain local
+under `runs/systematic_v1/`.
+
+The three seed models are combined with equal probability weights per architecture.
+Threshold candidates 0.4, 0.45, 0.5, 0.55 and 0.6 are compared on validation only.
+Configurations, checkpoint hashes, thresholds, and architecture selection are
+sealed in `selection_lock.json` before test classification is allowed.
+Final evaluation reports confusion matrices, accuracy, precision, recall, F1,
+BCE, detection coverage, and a group-bootstrap accuracy interval. It also reports
+correct predictions divided by all 400 original test images, counting detection
+failures as unsuccessful cases. No settings are retuned from final test results.

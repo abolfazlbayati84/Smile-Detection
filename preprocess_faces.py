@@ -31,20 +31,20 @@ def detect_faces(image, detector):
     return faces
 
 
-def crop_face(gray, box):
+def crop_face(gray, box, size=FACE_SIZE, margin=0.12):
     x, y, width, height = map(float, box[:4])
-    side = max(1, round(1.24 * max(width, height)))
+    side = max(1, round((1 + 2 * margin) * max(width, height)))
     left = round(x + width / 2 - side / 2)
     top = round(y + height / 2 - side / 2)
     # Padding keeps the square crop's geometry at image boundaries.
     padding = max(0, -left, -top, left + side - gray.shape[1], top + side - gray.shape[0])
     padded = cv2.copyMakeBorder(gray, padding, padding, padding, padding, cv2.BORDER_REPLICATE)
     face = padded[top + padding:top + padding + side, left + padding:left + padding + side]
-    interpolation = cv2.INTER_AREA if max(face.shape) > FACE_SIZE else cv2.INTER_LINEAR
-    return cv2.resize(face, (FACE_SIZE, FACE_SIZE), interpolation=interpolation)
+    interpolation = cv2.INTER_AREA if max(face.shape) > size else cv2.INTER_LINEAR
+    return cv2.resize(face, (size, size), interpolation=interpolation)
 
 
-def alignment_matrix(face):
+def alignment_matrix(face, size=FACE_SIZE, eye_distance=0.36, eye_y=0.36):
     """Map the two eye centers to a horizontal line with a similarity transform."""
     eyes = np.asarray(face[4:8], dtype=np.float64).reshape(2, 2)
     eyes = eyes[np.argsort(eyes[:, 0])]
@@ -52,17 +52,17 @@ def alignment_matrix(face):
     squared_distance = float(delta @ delta)
     if not np.isfinite(eyes).all() or squared_distance < 1:
         raise ValueError("Eye landmarks are non-finite or too close together.")
-    target_left = np.array([0.32, 0.36]) * FACE_SIZE
-    target_distance = 0.36 * FACE_SIZE
+    target_left = np.array([0.5 - eye_distance / 2, eye_y]) * size
+    target_distance = eye_distance * size
     a, b = target_distance * delta / squared_distance
     rotation_scale = np.array([[a, b], [-b, a]])
     translation = target_left - rotation_scale @ eyes[0]
     return np.column_stack((rotation_scale, translation))
 
 
-def align_face(gray, face):
+def align_face(gray, face, size=FACE_SIZE, eye_distance=0.36, eye_y=0.36):
     return cv2.warpAffine(
-        gray, alignment_matrix(face), (FACE_SIZE, FACE_SIZE),
+        gray, alignment_matrix(face, size, eye_distance, eye_y), (size, size),
         flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE,
     )
 

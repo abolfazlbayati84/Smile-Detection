@@ -13,10 +13,10 @@ def image_tensor(gray):
 
 
 class SmileCNN(nn.Module):
-    def __init__(self):
+    def __init__(self, input_channels=1, dropout=0.4):
         super().__init__()
         self.features = nn.Sequential(
-            nn.Conv2d(1, 16, 3, padding=1),
+            nn.Conv2d(input_channels, 16, 3, padding=1),
             nn.ReLU(),
             nn.MaxPool2d(2),
             nn.Conv2d(16, 32, 3, padding=1),
@@ -31,7 +31,7 @@ class SmileCNN(nn.Module):
             nn.Flatten(),
             nn.Linear(64 * 6 * 6, 128),
             nn.ReLU(),
-            nn.Dropout(0.4),
+            nn.Dropout(dropout),
             nn.Linear(128, 1),
         )
 
