@@ -2,6 +2,47 @@
 
 A deep learning course project for detecting smiles in video.
 
+## Video and webcam demo
+
+Run from the repository root with the local sealed study checkpoints available:
+
+```powershell
+.venv\Scripts\python.exe video_demo.py --camera 0 --display
+.venv\Scripts\python.exe video_demo.py --video "D:\path\clip.mp4" --display --output runs/demo/annotated.mp4 --log runs/demo/predictions.csv
+.venv\Scripts\python.exe video_demo.py --video "D:\path\clip.mp4" --output runs/demo/headless.mp4 --device cpu
+```
+
+The default is the ResNet18 three-seed ensemble selected on validation, with
+threshold 0.55 and its exact recorded preprocessing. `--architecture` selects
+another sealed study architecture. Every detected face is classified independently;
+no-face frames and invalid landmarks are handled explicitly. Overlays show Smile,
+No smile, or Unclassified and the model score. `--max-frames` limits a run.
+Q or Escape exits the preview. Outputs must use fresh filenames; source videos
+are never overwritten. MP4/AVI output is silent, with all processed frames and
+the input's nominal FPS (25 FPS fallback). Camera timestamps are wall-clock;
+saved camera playback uses the camera's nominal FPS, so playback duration may
+differ when processing is slower. Processing FPS is throughput, not accuracy.
+Video-file CSV timestamps use frame index / nominal FPS and assume constant FPS.
+CSV logs record each face observation, or a no-face row, with box, score,
+threshold and prediction. There is no identity tracking or temporal smoothing.
+No model parameters, thresholds or test results are changed by the demo.
+
+The unit checks run with `.venv\Scripts\python.exe -m unittest test_video_demo`.
+See [the Persian presentation guide](PRESENTATION.md) for a 15-minute recording
+outline. A real webcam/video demonstration and the student's narrated recording
+are required for the course deliverable. A synthetic clip made from dataset images
+only verifies the software path and does not measure video generalization.
+
+Verified locally: both annotation unit tests passed (no-face, multiple faces,
+invalid landmarks, threshold boundary behavior, and preservation of inference
+input pixels). A four-frame MJPEG clip built from one training image plus blank
+frames was processed with the actual sealed ResNet ensemble and YuNet. The saved
+MP4 decoded back to four frames, with detected-face counts 0, 1, 2, 0; CSV rows
+matched the video. The multiple-face overlay was visually inspected. Local
+artifacts are in `runs/video_smoke/`. This is a technical integration check;
+real webcam hardware, live preview, and independent video accuracy have not
+been verified in this run. The narrated course report remains to be recorded.
+
 For the completed experiment log and presentation notes, see
 [گزارش فارسی آزمایش‌ها برای ارائه](#experiment-report-fa).
 Historical sections below describe the initial experiments; the completed systematic
