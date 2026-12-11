@@ -1,6 +1,15 @@
 # Smile Detection
 
-A deep learning course project for detecting smiles in video.
+Smile detection with a custom CNN and ImageNet-pretrained classifiers,
+including audited GENKI-4K experiments and video/webcam inference.
+
+## Contents
+
+- [Video and webcam demo](#video-and-webcam-demo)
+- [Dataset preparation](#prepare-genki-4k)
+- [Systematic study](#systematic-study-with-leakage-controls)
+- [Final results](#completed-systematic-study)
+- [Detailed experiment report](#detailed-experiment-report)
 
 ## Video and webcam demo
 
@@ -28,10 +37,8 @@ threshold and prediction. There is no identity tracking or temporal smoothing.
 No model parameters, thresholds or test results are changed by the demo.
 
 The unit checks run with `.venv\Scripts\python.exe -m unittest test_video_demo`.
-See [the Persian presentation guide](PRESENTATION.md) for a 15-minute recording
-outline. A real webcam/video demonstration and the student's narrated recording
-are required for the course deliverable. A synthetic clip made from dataset images
-only verifies the software path and does not measure video generalization.
+A synthetic clip made from dataset images only verifies the software path
+and does not measure video generalization.
 
 Verified locally: both annotation unit tests passed (no-face, multiple faces,
 invalid landmarks, threshold boundary behavior, and preservation of inference
@@ -41,12 +48,12 @@ MP4 decoded back to four frames, with detected-face counts 0, 1, 2, 0; CSV rows
 matched the video. The multiple-face overlay was visually inspected. Local
 artifacts are in `runs/video_smoke/`. This is a technical integration check;
 real webcam hardware, live preview, and independent video accuracy have not
-been verified in this run. The narrated course report remains to be recorded.
+been verified in this run.
 
-For the completed experiment log and presentation notes, see
-[گزارش فارسی آزمایش‌ها برای ارائه](#experiment-report-fa).
-Historical sections below describe the initial experiments; the completed systematic
-study and Persian report contain the final audited results. Test evaluation is complete.
+See the [detailed experiment report](#detailed-experiment-report) for all 120
+trial records and selected configurations. Historical sections describe the initial
+experiments; the completed systematic study reports the final audited results.
+Test evaluation is complete.
 
 ## Prepare GENKI-4K
 
@@ -507,179 +514,228 @@ selection rule. Comparison within the new study uses the audited split.
 The search is finite and staged. Identity grouping remains approximate because
 ground-truth person identifiers are unavailable.
 
-<a id="experiment-report-fa"></a>
+## Detailed experiment report
 
-## گزارش فارسی آزمایش‌ها برای ارائه
+This report documents the best configurations observed within a finite, staged
+search. It does not claim a global optimum. Numeric results are taken directly
+from the exported experiment records.
 
-این بخش از خروجی‌های ذخیره‌شده مطالعه تهیه شده است. هدف، یافتن بهترین تنظیمات مشاهده‌شده در محدوده جست‌وجوی تعریف‌شده برای چهار معماری بود؛ نتیجه به معنی اثبات بهترین حالت ممکن در همه تنظیمات نیست.
+### Experiment history and data audit
 
-### مسیر آزمایش‌ها و اصلاح روش ارزیابی
+Initial experiments covered the custom CNN, a frozen MobileNet backbone, eye
+alignment, EfficientNet/ResNet fine-tuning, and an ensemble of different
+architectures. Their validation results used 395 images and remain documented
+above as historical results. An audit subsequently identified five cross-partition
+exact-duplicate pairs and additional similarity candidates. The final study
+quarantined 109 development images and trained fresh models from random
+initialization or official ImageNet weights. Historical and final scores are not
+directly comparable because the development set and selection rule changed.
 
-ابتدا CNN اختصاصی، MobileNet با استخراج ویژگی ثابت، هم‌ترازی چشم‌ها، Fine-tuning مدل‌های EfficientNet و ResNet و ترکیب معماری‌ها آزمایش شدند. اعداد این مرحله در بخش‌های قبلی README ثبت شده‌اند و همگی روی ۳۹۵ تصویر Validation بودند، نه Test. سپس بررسی تکرار داده‌ها پنج جفت تصویر کاملاً یکسان بین بخش‌ها و موارد مشابه دیگری یافت. در مطالعه نهایی ۱۰۹ نمونه توسعه قرنطینه شدند و مدل‌ها از ابتدا، با وزن تصادفی یا وزن رسمی ImageNet، آموزش دیدند. نتایج قدیمی به دلیل تفاوت مجموعه توسعه و معیار انتخاب، مقایسه مستقیم با جدول نهایی نیستند.
+The original split was assigned before image preprocessing. The audited usable
+sets contain 3,021 training, 390 validation and 390 test images. All 400 original
+test members were retained, including ten face-detection failures. Original RGB
+images were preserved. Deterministic preprocessing is shared across splits and
+inference; random augmentation is restricted to training.
 
-تقسیم اولیه پیش از کراپ و سایر پردازش‌ها انجام شد. پس از ممیزی، داده قابل استفاده شامل ۳۰۲۱ آموزش، ۳۹۰ Validation و ۳۹۰ Test بود. تمام ۴۰۰ عضو تست اولیه حفظ شدند؛ برای ۱۰ تصویر، تشخیص چهره معتبر نبود. تصاویر اصلی رنگی باقی ماندند. پردازش ثابت برای همه بخش‌ها مطابق تنظیم همان مدل انجام شد و تغییرات تصادفی فقط روی آموزش اعمال شدند.
+### Search space
 
-### چه گزینه‌هایی بررسی شدند؟
-
-| موضوع | گزینه‌های بررسی‌شده |
+| Factor | Evaluated options |
 | --- | --- |
-| معماری | CNN اختصاصی، MobileNetV3-Small، EfficientNet-B0، ResNet18 |
-| رنگ و اندازه | خاکستری یا RGB؛ اندازه‌های ۹۶، ۱۶۰ و ۲۲۴ |
-| هندسه چهره | هم‌ترازی چشم‌ها در برابر کراپ مربع؛ حاشیه‌های ۰٫۰۶، ۰٫۱۲، ۰٫۲۰ |
-| موقعیت هدف چشم | فاصله افقی نسبی ۰٫۳۰، ۰٫۳۶، ۰٫۴۰؛ ارتفاع نسبی ۰٫۳۲، ۰٫۳۶، ۰٫۴۰ |
-| پردازش روشنایی | بدون اصلاح، CLAHE، گامای ۰٫۸ یا ۱٫۲ |
-| صاف‌سازی | بدون صاف‌سازی یا Gaussian با کرنل ۳ و سیگمای ۰٫۵ |
-| افزایش داده | بدون افزایش؛ ساده: قرینه و روشنایی؛ قوی: به‌علاوه چرخش، کنتراست، اشباع رنگ و تاری تصادفی |
-| نرخ یادگیری مدل آماده | Backbone: 1e-5، 3e-5، 1e-4؛ Head: 1e-4، 3e-4، 1e-3 |
-| نرخ یادگیری CNN اختصاصی | 3e-4، 1e-3، 3e-3 |
-| منظم‌سازی | Weight decay: 1e-5، 1e-4، 1e-3؛ Dropout: ۰٫۲، ۰٫۴، ۰٫۵ |
-| ساختار آموزش | Batch منطقی ۱۶ یا ۳۲؛ Head مستقیم یا لایه پنهان ۱۲۸؛ عمق قابل آموزش متفاوت؛ آمار BatchNorm ثابت یا قابل به‌روزرسانی |
-| تکرار | Seedهای ۴۲، ۱۷ و ۷۳ برای تنظیم منتخب هر معماری |
-| آستانه لبخند | ۰٫۴۰، ۰٫۴۵، ۰٫۵۰، ۰٫۵۵، ۰٫۶۰ فقط روی Validation |
+| Architecture | Custom CNN, MobileNetV3-Small, EfficientNet-B0, ResNet18 |
+| Color and resolution | Grayscale or RGB; 96, 160, 224 pixels |
+| Face geometry | Eye alignment or square crops; crop margins 0.06, 0.12, 0.20 |
+| Eye targets | Relative horizontal distance 0.30, 0.36, 0.40; relative height 0.32, 0.36, 0.40 |
+| Contrast and illumination | Unmodified, CLAHE, gamma 0.8 or 1.2 |
+| Smoothing | None or Gaussian kernel 3, sigma 0.5 |
+| Augmentation | None; basic horizontal flips and brightness; strong augmentation adds rotation, contrast, saturation and random blur |
+| Pretrained learning rates | Backbone: 1e-5, 3e-5, 1e-4; head: 1e-4, 3e-4, 1e-3 |
+| Custom CNN learning rates | 3e-4, 1e-3, 3e-3 |
+| Regularization | Weight decay: 1e-5, 1e-4, 1e-3; dropout: 0.2, 0.4, 0.5 |
+| Training configuration | Logical batch 16 or 32; direct head or hidden width 128; trainable feature scope; fixed or updated BatchNorm statistics |
+| Replication | Seeds 42, 17, 73 for the selected configuration of each architecture |
+| Decision threshold | 0.40, 0.45, 0.50, 0.55, 0.60, selected on validation only |
 
-همه ترکیب‌های جدول بالا اجرا نشده‌اند. انتخاب به صورت مرحله‌ای بود: بهترین تنظیم هر مرحله وارد مرحله بعد شد؛ پارامترهای آموزش نیز در شش ترکیب مشترک از پیش تعیین‌شده مقایسه شدند. این طراحی اثر مستقل هر عامل یا تعامل همه عوامل را مشخص نمی‌کند. برای مثال، برتری یک تنظیم شامل CLAHE به معنی بهتر بودن CLAHE برای تمام مدل‌ها نیست.
+The search did not evaluate the Cartesian product of these options. Each
+preprocessing stage carried its winner into the next stage. Training parameters
+were tested in six predefined joint configurations alongside the current setup.
+Consequently, results compare complete configurations and do not isolate the
+causal effect of individual factors or all interactions.
 
-### بودجه و روش انتخاب
+### Search budget and selection
 
-۱. غربال اولیه: ۱۰۰ پیکربندی متمایز، هر کدام چهار Epoch روی زیرمجموعه ثابت و طبقه‌بندی‌شده ۳۵٪ آموزش؛ Validation همیشه کامل بود.
+1. **Screening:** 100 distinct configurations, four epochs each on a fixed,
+   class-stratified 35% training subset. Validation always uses the complete set.
+2. **Promotion:** three candidates per architecture restart on the full training
+   set for up to 12 epochs. The best two continue to at most 30 epochs, with
+   early-stopping patience 7.
+3. **Replication:** the winning configuration is trained with three seeds. There
+   are 20 unique full-training-data records, including replications. Extending an
+   existing run to a larger epoch budget does not create another trial record.
+4. **Checkpoint selection:** maximum validation accuracy, with minimum BCE as
+   tie-breaker. Training uses AdamW, two head-only warmup epochs for pretrained
+   networks, and cosine learning-rate decay.
+5. **Final selection:** average the three seed probabilities per architecture and
+   select thresholds on validation. Configurations, checkpoint hashes, thresholds,
+   and architecture choice are sealed before test evaluation. ResNet18 was
+   selected by validation. Test results are not used for subsequent tuning.
 
-۲. ارتقا: سه نامزد هر معماری از ابتدا روی کل آموزش تا ۱۲ Epoch آموزش دیدند؛ دو نامزد بهتر فرصت ادامه تا حداکثر ۳۰ Epoch داشتند. توقف زودهنگام پس از هفت Epoch بدون بهبود اعمال شد.
+### Final metrics
 
-۳. تکرار: تنظیم برتر هر معماری با سه Seed آموزش دید. مجموع رکوردهای یکتای کل‌داده، با احتساب تکرارها، ۲۰ است؛ ادامه یک اجرای ۱۲ دوری تا بودجه بالاتر، رکورد جدید محسوب نشده است.
-
-۴. معیار انتخاب بهترین Checkpoint و تنظیم، بیشترین Accuracy روی Validation و در حالت مساوی کمترین BCE بود. آموزش با AdamW، Warmup دو دوری برای مدل‌های آماده و کاهش کسینوسی نرخ یادگیری انجام شد.
-
-۵. خروجی سه Seed هر معماری با میانگین احتمال ترکیب شد. آستانه تصمیم، تنظیمات، هش Checkpointها و معماری منتخب پیش از تست در فایل selection_lock.json ثابت شدند. معماری منتخب بر اساس Validation، ResNet18 بود. تست اکنون ارزیابی شده و برای تنظیم مجدد استفاده نمی‌شود.
-
-### نتیجه نهایی مدل‌های منتخب
-
-نتایج هر ردیف مربوط به ترکیب سه Seed همان معماری با آستانه منتخب Validation است.
+Each row uses the three-seed ensemble for that architecture and its
+validation-selected threshold.
 
 
-| مدل | Validation | Test | F1 تست | Precision | Recall | بازه اطمینان ۹۵٪ دقت تست | صحیح / ۴۰۰ |
+| Architecture | Validation accuracy | Test accuracy | Test F1 | Precision | Recall | Test accuracy 95% CI | Correct / all 400 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Custom CNN | 93.08% | 94.62% | 95.01% | 95.69% | 94.34% | 92.27% – 96.68% | 369/400 (92.25%) |
-| MobileNetV3-Small | 95.38% | 93.08% | 93.62% | 93.84% | 93.40% | 90.33% – 95.41% | 363/400 (90.75%) |
-| EfficientNet-B0 | 96.92% | 95.64% | 95.98% | 96.21% | 95.75% | 93.59% – 97.44% | 373/400 (93.25%) |
-| ResNet18 | 97.18% | 95.13% | 95.44% | 97.07% | 93.87% | 92.87% – 97.18% | 371/400 (92.75%) |
+| Custom CNN | 93.08% | 94.62% | 95.01% | 95.69% | 94.34% | 92.27% - 96.68% | 369/400 (92.25%) |
+| MobileNetV3-Small | 95.38% | 93.08% | 93.62% | 93.84% | 93.40% | 90.33% - 95.41% | 363/400 (90.75%) |
+| EfficientNet-B0 | 96.92% | 95.64% | 95.98% | 96.21% | 95.75% | 93.59% - 97.44% | 373/400 (93.25%) |
+| ResNet18 | 97.18% | 95.13% | 95.44% | 97.07% | 93.87% | 92.87% - 97.18% | 371/400 (92.75%) |
 
 
-Accuracy و F1 تست روی همان ۳۹۰ چهره تشخیص‌داده‌شده محاسبه شده‌اند؛ پوشش تشخیص ۹۷٫۵٪ است. ستون آخر ده شکست تشخیص را نیز ناموفق حساب می‌کند. بازه اطمینان با ۲۰۰۰ بازنمونه‌گیری گروهی ساخته شده است. EfficientNet در تست دو تصویر بیشتر از ResNet درست تشخیص داد؛ هم‌پوشانی بازه‌ها اجازه ادعای برتری قطعی آن را نمی‌دهد و انتخاب ثبت‌شده بر مبنای Validation همچنان ResNet است.
+Test classification metrics use the same 390 detected faces. Detection coverage
+is 97.5%. The final column counts ten detection failures as unsuccessful cases.
+Confidence intervals use 2,000 group-bootstrap samples. EfficientNet classified
+two more test images correctly than ResNet; overlapping intervals do not establish
+definitive superiority. The validation-selected architecture remains ResNet18.
 
-### تنظیم دقیق منتخب و پایداری بین Seedها
-
+### Selected configurations and seed results
 
 
 #### Custom CNN
 
 
-| پارامتر | مقدار |
+| Parameter | Selected value |
 | --- | --- |
-| رنگ / اندازه | gray / 160×160 |
-| هم‌ترازی / فاصله چشم / ارتفاع چشم | True / 0.4 / 0.36 |
-| CLAHE / Gamma / Gaussian | True / 1.0 / False |
+| Color / resolution | gray / 160 x 160 |
+| Alignment / eye distance / eye height | True / 0.4 / 0.36 |
+| CLAHE / gamma / Gaussian | True / 1.0 / False |
 | Augmentation | basic |
-| Backbone LR / Head LR | 0.001 / 0.001 |
-| Weight decay / Dropout | 1e-05 / 0.5 |
-| Batch / Hidden | 16 / 128 |
-| Tune / Update BN | all / False |
+| Backbone LR / head LR | 0.001 / 0.001 |
+| Weight decay / dropout | 1e-05 / 0.5 |
+| Batch / hidden width | 16 / 128 |
+| Trainable scope / update BN | all / False |
 | Threshold | 0.5 |
 
-
-| Seed | Epoch منتخب | Epoch اجراشده | Validation accuracy | Validation F1 | Validation BCE |
+| Seed | Best epoch | Completed epochs | Validation accuracy | Validation F1 | Validation BCE |
 | --- | --- | --- | --- | --- | --- |
 | 42 | 9 | 16 | 92.82% | 93.40% | 0.19417 |
 | 17 | 16 | 23 | 92.56% | 93.24% | 0.20899 |
 | 73 | 24 | 30 | 94.36% | 94.69% | 0.20219 |
 
-
 #### MobileNetV3-Small
 
 
-| پارامتر | مقدار |
+| Parameter | Selected value |
 | --- | --- |
-| رنگ / اندازه | rgb / 224×224 |
-| هم‌ترازی / فاصله چشم / ارتفاع چشم | True / 0.36 / 0.36 |
-| CLAHE / Gamma / Gaussian | False / 1.0 / False |
+| Color / resolution | rgb / 224 x 224 |
+| Alignment / eye distance / eye height | True / 0.36 / 0.36 |
+| CLAHE / gamma / Gaussian | False / 1.0 / False |
 | Augmentation | basic |
-| Backbone LR / Head LR | 3e-05 / 0.0003 |
-| Weight decay / Dropout | 0.0001 / 0.2 |
-| Batch / Hidden | 16 / 128 |
-| Tune / Update BN | all / False |
+| Backbone LR / head LR | 3e-05 / 0.0003 |
+| Weight decay / dropout | 0.0001 / 0.2 |
+| Batch / hidden width | 16 / 128 |
+| Trainable scope / update BN | all / False |
 | Threshold | 0.45 |
 
-
-| Seed | Epoch منتخب | Epoch اجراشده | Validation accuracy | Validation F1 | Validation BCE |
+| Seed | Best epoch | Completed epochs | Validation accuracy | Validation F1 | Validation BCE |
 | --- | --- | --- | --- | --- | --- |
 | 42 | 5 | 12 | 94.36% | 94.63% | 0.14573 |
 | 17 | 5 | 12 | 94.87% | 95.22% | 0.14376 |
 | 73 | 5 | 12 | 94.62% | 95.06% | 0.14486 |
 
-
 #### EfficientNet-B0
 
 
-| پارامتر | مقدار |
+| Parameter | Selected value |
 | --- | --- |
-| رنگ / اندازه | gray / 224×224 |
-| هم‌ترازی / فاصله چشم / ارتفاع چشم | True / 0.36 / 0.4 |
-| CLAHE / Gamma / Gaussian | False / 0.8 / False |
+| Color / resolution | gray / 224 x 224 |
+| Alignment / eye distance / eye height | True / 0.36 / 0.4 |
+| CLAHE / gamma / Gaussian | False / 0.8 / False |
 | Augmentation | none |
-| Backbone LR / Head LR | 3e-05 / 0.0003 |
-| Weight decay / Dropout | 0.0001 / 0.2 |
-| Batch / Hidden | 16 / 128 |
-| Tune / Update BN | all / False |
+| Backbone LR / head LR | 3e-05 / 0.0003 |
+| Weight decay / dropout | 0.0001 / 0.2 |
+| Batch / hidden width | 16 / 128 |
+| Trainable scope / update BN | all / False |
 | Threshold | 0.4 |
 
-
-| Seed | Epoch منتخب | Epoch اجراشده | Validation accuracy | Validation F1 | Validation BCE |
+| Seed | Best epoch | Completed epochs | Validation accuracy | Validation F1 | Validation BCE |
 | --- | --- | --- | --- | --- | --- |
 | 42 | 6 | 13 | 96.15% | 96.45% | 0.12950 |
 | 17 | 9 | 16 | 95.90% | 96.17% | 0.14872 |
 | 73 | 5 | 12 | 96.41% | 96.67% | 0.13358 |
 
-
 #### ResNet18
 
 
-| پارامتر | مقدار |
+| Parameter | Selected value |
 | --- | --- |
-| رنگ / اندازه | gray / 224×224 |
-| هم‌ترازی / فاصله چشم / ارتفاع چشم | True / 0.36 / 0.4 |
-| CLAHE / Gamma / Gaussian | False / 1.0 / True |
+| Color / resolution | gray / 224 x 224 |
+| Alignment / eye distance / eye height | True / 0.36 / 0.4 |
+| CLAHE / gamma / Gaussian | False / 1.0 / True |
 | Augmentation | basic |
-| Backbone LR / Head LR | 0.0001 / 0.0003 |
-| Weight decay / Dropout | 0.001 / 0.2 |
-| Batch / Hidden | 16 / 128 |
-| Tune / Update BN | last2 / True |
+| Backbone LR / head LR | 0.0001 / 0.0003 |
+| Weight decay / dropout | 0.001 / 0.2 |
+| Batch / hidden width | 16 / 128 |
+| Trainable scope / update BN | last2 / True |
 | Threshold | 0.55 |
 
-
-| Seed | Epoch منتخب | Epoch اجراشده | Validation accuracy | Validation F1 | Validation BCE |
+| Seed | Best epoch | Completed epochs | Validation accuracy | Validation F1 | Validation BCE |
 | --- | --- | --- | --- | --- | --- |
 | 42 | 13 | 20 | 96.67% | 96.91% | 0.21713 |
 | 17 | 22 | 29 | 96.41% | 96.68% | 0.21340 |
 | 73 | 16 | 23 | 96.67% | 96.91% | 0.18776 |
 
+### Result artifacts
 
-### ثبت نتایج و راهنمای مراجعه
+- [all_trials.csv](experiments/systematic_v1/all_trials.csv): every candidate's
+  settings, selected epoch, completed epochs and validation metrics.
+- [results.json](experiments/systematic_v1/results.json): selected configurations,
+  seed metrics, checkpoint paths and hashes, and test results.
+- [protocol.json](experiments/systematic_v1/protocol.json): search rules, environment
+  details, data audit and fingerprints.
+- [summary.csv](experiments/systematic_v1/summary.csv): architecture-level results.
 
-برای هر آزمایش، تنظیمات، بهترین Epoch، تعداد Epochهای اجراشده، Accuracy، F1، Precision، Recall و BCE اعتبارسنجی در [all_trials.csv](experiments/systematic_v1/all_trials.csv) ذخیره شده است. [results.json](experiments/systematic_v1/results.json) تنظیم منتخب، نتایج Seedها، مسیر و هش وزن‌ها و نتایج تست را نگه می‌دارد. [protocol.json](experiments/systematic_v1/protocol.json) قواعد انتخاب، محیط اجرا و مشخصات داده را ثبت می‌کند.
+Local trial artifacts under `runs/systematic_v1/trials/<id>/` include `config.json`,
+`history.csv`, `summary.json`, `best.pt`, `last.pt` and
+`validation_predictions.npz`. Full-data runs also have `learning_curves.png`.
+Raw data, caches and checkpoint files are excluded from Git; exported tables and
+figures are tracked. Running inference requires the local data utilities and
+selected checkpoints; cloning the repository alone does not include model weights.
 
-جزئیات محلی هر اجرا زیر runs/systematic_v1/trials/<id>/ قرار دارد: config.json، history.csv، summary.json، best.pt، last.pt و validation_predictions.npz. نمودار learning_curves.png برای اجراهای کل‌داده ذخیره شده است. این فایل‌های محلی و وزن‌ها به علت حجم در Git ثبت نمی‌شوند؛ جدول‌ها و گزارش‌های پوشه experiments در Git قرار می‌گیرند. برای بازتولید خروجی نهایی باید داده و Checkpointهای موردنیاز نیز جداگانه در دسترس باشند.
+### Complete trial inventory
 
-### فهرست تمام ۱۲۰ آزمایش
+The following tables are generated from saved trial records. Scores belong to
+the best checkpoint of each trial, evaluated on validation with threshold 0.5.
+They differ from the final calibrated three-seed ensemble results. Screening
+(35% training data, four epochs) and full-data (100%) runs have different budgets
+and should not be treated as controlled comparisons of final model quality.
 
-جدول‌ها مستقیماً از خروجی ذخیره‌شده ساخته شده‌اند. امتیازها متعلق به بهترین Checkpoint هر اجرا روی Validation و با آستانه ۰٫۵ هستند؛ با نتیجه ترکیب سه Seed در جدول نهایی تفاوت دارند. «۳۵٪» غربال چهار دوری و «۱۰۰٪» آموزش کل‌داده است. مقایسه این دو بودجه، مقایسه کنترل‌شده کیفیت نهایی نیست.
+Column notation:
 
-راهنمای تنظیمات: در ستون View، A یعنی هم‌ترازی با فاصله/ارتفاع نسبی چشم و C یعنی کراپ با حاشیه مشخص. در Photo، مقادیر به ترتیب CLAHE / Gamma / Gaussian هستند. ستون Train به ترتیب Tune / UpdateBN / Hidden، و Reg به ترتیب WeightDecay / Dropout / Batch است. مقدار 0 برای Hidden یعنی طبقه‌بند مستقیم. در CNN اختصاصی، Tune همواره all و UpdateBN غیرفعال است. «Epoch» به صورت بهترین/تعداد اجراشده نمایش داده می‌شود. در مدل‌های آماده ورودی خاکستری به سه کانال تکرار و با آمار ثابت ImageNet نرمال می‌شود؛ CNN اختصاصی از میانگین و انحراف ثابت ۰٫۵ استفاده می‌کند.
+- **Train%/Seed:** training fraction and random seed.
+- **Input:** color mode / resolution.
+- **View:** `A:distance/height` for aligned eyes; `C:margin` for square crops.
+- **Photo:** CLAHE / gamma / Gaussian smoothing.
+- **Aug:** augmentation policy.
+- **LR:** backbone / head learning rates.
+- **Reg:** weight decay / dropout / logical batch size.
+- **Train:** trainable scope / update BatchNorm statistics / head hidden width.
+  Hidden width 0 means a direct linear head. The custom CNN always uses `all`
+  and has no BatchNorm layers. `head` freezes the pretrained backbone;
+  `last` and `last2` open architecture-specific final feature blocks; `all`
+  opens the complete backbone after warmup.
+- **Epoch:** best / completed epochs.
+
+Grayscale pretrained inputs are repeated across three channels and normalized
+with fixed ImageNet statistics. The custom CNN uses fixed mean and standard
+deviation 0.5. Physical microbatches are at most 16, with gradient accumulation
+for larger logical batches.
 
 
+#### Custom CNN: all trials
 
-#### تمام اجراهای Custom CNN
-
-
-تعداد: 30؛ غربال: 25؛ کل‌داده: 5.
+30 records: 25 screening and 5 full-data runs.
 
 
 | Trial ID | Train%/Seed | Input | View | Photo | Aug | LR backbone/head | Reg | Train | Epoch | Val Acc | Val F1 | Val BCE |
@@ -715,11 +771,9 @@ Accuracy و F1 تست روی همان ۳۹۰ چهره تشخیص‌داده‌ش
 | `scratch_cnn_775c61e8e6f3` | 100%/17 | gray/160 | A:0.4/0.36 | True/1.0/False | basic | 0.001/0.001 | 1e-05/0.5/16 | all/False/128 | 16/23 | 92.56% | 93.24% | 0.20899 |
 | `scratch_cnn_07a874cd35de` | 100%/42 | gray/160 | A:0.4/0.36 | True/1.0/False | basic | 0.001/0.001 | 0.0001/0.4/32 | all/False/128 | 11/12 | 92.31% | 92.96% | 0.19738 |
 
+#### MobileNetV3-Small: all trials
 
-#### تمام اجراهای MobileNetV3-Small
-
-
-تعداد: 30؛ غربال: 25؛ کل‌داده: 5.
+30 records: 25 screening and 5 full-data runs.
 
 
 | Trial ID | Train%/Seed | Input | View | Photo | Aug | LR backbone/head | Reg | Train | Epoch | Val Acc | Val F1 | Val BCE |
@@ -755,11 +809,9 @@ Accuracy و F1 تست روی همان ۳۹۰ چهره تشخیص‌داده‌ش
 | `mobilenet_v3_small_f237c8dfd9cd` | 100%/42 | rgb/224 | A:0.36/0.36 | False/1.0/False | basic | 0.0001/0.0003 | 0.001/0.2/16 | last2/True/128 | 4/11 | 94.36% | 94.86% | 0.15593 |
 | `mobilenet_v3_small_ec6255f897b3` | 100%/42 | rgb/224 | A:0.36/0.36 | False/1.0/False | basic | 0.0001/0.001 | 0.0001/0.4/32 | last/False/128 | 10/12 | 94.10% | 94.43% | 0.18008 |
 
+#### EfficientNet-B0: all trials
 
-#### تمام اجراهای EfficientNet-B0
-
-
-تعداد: 30؛ غربال: 25؛ کل‌داده: 5.
+30 records: 25 screening and 5 full-data runs.
 
 
 | Trial ID | Train%/Seed | Input | View | Photo | Aug | LR backbone/head | Reg | Train | Epoch | Val Acc | Val F1 | Val BCE |
@@ -795,11 +847,9 @@ Accuracy و F1 تست روی همان ۳۹۰ چهره تشخیص‌داده‌ش
 | `efficientnet_b0_7f71c8c81236` | 100%/17 | gray/224 | A:0.36/0.4 | False/0.8/False | none | 3e-05/0.0003 | 0.0001/0.2/16 | all/False/128 | 9/16 | 95.90% | 96.17% | 0.14872 |
 | `efficientnet_b0_0c8d66cfab74` | 100%/42 | gray/224 | A:0.36/0.4 | False/0.8/False | none | 3e-05/0.001 | 0.0001/0.4/32 | last2/False/0 | 10/12 | 95.90% | 96.17% | 0.15285 |
 
+#### ResNet18: all trials
 
-#### تمام اجراهای ResNet18
-
-
-تعداد: 30؛ غربال: 25؛ کل‌داده: 5.
+30 records: 25 screening and 5 full-data runs.
 
 
 | Trial ID | Train%/Seed | Input | View | Photo | Aug | LR backbone/head | Reg | Train | Epoch | Val Acc | Val F1 | Val BCE |
@@ -835,13 +885,23 @@ Accuracy و F1 تست روی همان ۳۹۰ چهره تشخیص‌داده‌ش
 | `resnet18_bf5f7753f95a` | 100%/42 | gray/224 | A:0.36/0.4 | False/1.0/True | basic | 0.0001/0.001 | 0.0001/0.4/32 | last/False/0 | 5/12 | 95.13% | 95.47% | 0.15323 |
 | `resnet18_458b653eae88` | 100%/42 | gray/224 | A:0.36/0.4 | False/0.8/False | basic | 0.0001/0.001 | 0.0001/0.4/32 | last/False/0 | 5/12 | 94.87% | 95.28% | 0.15545 |
 
+### Interpretation and limitations
 
-### نکات قابل دفاع در ارائه
-
-- جست‌وجو فقط روی آموزش و Validation انجام شد؛ Test پس از تثبیت انتخاب‌ها ارزیابی شد.
-- بررسی تکرار و شباهت، ضعف تقسیم اولیه را اصلاح کرد. بدون شناسه واقعی افراد، جدایی قطعی هویت‌ها قابل اثبات نیست.
-- بهترین حالت گزارش‌شده، بهترین نتیجه در این جست‌وجوی محدود است؛ غربال کوتاه ممکن است تنظیمی را که دیرتر بهتر می‌شود کنار گذاشته باشد. استفاده مکرر از Validation نیز می‌تواند خوش‌بینی در امتیاز آن ایجاد کند؛ به همین دلیل نتیجه Test جدا گزارش شده است.
-- هم‌ترازی در تنظیم منتخب هر چهار معماری قرار گرفت. RGB برای MobileNet و خاکستری برای سه معماری دیگر انتخاب شد؛ نتیجه وابسته به مدل و سایر تنظیمات است.
-- CLAHE، گاما، صاف‌سازی و افزایش داده برای همه مدل‌ها یک برنده مشترک نداشتند. تنظیم منتخب EfficientNet حتی بدون افزایش داده بود؛ افزایش داده لزوماً بهبود ایجاد نمی‌کند.
-- دقت تشخیص لبخند روی چهره‌های پیدا‌شده با موفقیت کل سامانه روی همه تصاویر فرق دارد؛ هر دو گزارش شده‌اند.
-- همه مراحل جست‌وجو برای پروژه با PyTorch پیاده‌سازی شده‌اند. وزن آماده طبقه‌بند از ImageNet و ابزارهای چهره از منابع معرفی‌شده آمده‌اند؛ در مطالعه نهایی وزن آماده آموزش‌دیده روی GENKI-4K استفاده نشده است.
+- The audit corrected detected cross-partition duplicate exposure in the original
+  image-level split. SFace grouping is heuristic; without ground-truth identity
+  labels, complete subject disjointness cannot be certified.
+- This finite search may discard configurations that improve with a longer
+  screening budget. Repeated validation selection can produce optimistic
+  validation scores; sealed test results are reported separately.
+- Alignment was retained in all four winning configurations. RGB was selected
+  for MobileNet and grayscale for the others; these are configuration-dependent
+  observations, not universal preprocessing recommendations.
+- CLAHE, gamma, smoothing and augmentation had no common winning setting across
+  architectures. The selected EfficientNet configuration uses no augmentation.
+- Joint hyperparameter changes do not isolate the effect of freezing depth or
+  any other individual factor.
+- Classification accuracy on detected faces differs from success over all input
+  images; detection coverage and correct/all-original-test counts are separate.
+- The training pipeline is project code built with PyTorch. Pretrained classifiers
+  use official ImageNet weights, and face utilities are credited above. No
+  GENKI-4K-pretrained checkpoint initialized the final study.
